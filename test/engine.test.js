@@ -33,8 +33,22 @@ test("scaleProduct uses flour as the 100% basis", () => {
   assert.ok(Math.abs(water / flour - 0.75) < 1e-9);
 });
 
-test("hydration is water as a percentage of flour", () => {
-  assert.equal(hydration(country.ingredients), 75);
+test("hydration counts the flour and water inside the starter", () => {
+  // 75% added water + a 20% starter at 100% hydration = 77.3% real dough hydration
+  assert.equal(hydration(country.ingredients), 77);
+  assert.equal(hydration(country.ingredients, 60), 73);
+  assert.equal(hydration(country.ingredients, 50), 72);
+  // with no starter, hydration is just water / flour
+  assert.equal(hydration(country.ingredients.filter((i) => !/starter/i.test(i.name))), 75);
+});
+
+test("total flour includes the flour inside the starter", () => {
+  const orders = [{ date: "2026-06-20", items: [{ product: "Country Sourdough", qty: 1 }] }];
+  const plan = buildPlan({ products: [country], orders, date: "2026-06-20" });
+  assert.ok(Math.abs(plan.totals.flourG - 502.54) < 0.01, `got ${plan.totals.flourG}`);
+  const starter = plan.shopping.find((s) => /starter/i.test(s.name));
+  assert.ok(Math.abs(starter.starterFlour - 45.69) < 0.01);
+  assert.ok(Math.abs(starter.starterWater - 45.69) < 0.01);
 });
 
 test("buildPlan aggregates units across orders for the same date", () => {

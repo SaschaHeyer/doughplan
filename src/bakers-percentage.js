@@ -15,17 +15,38 @@ export function flourPct(ingredients) {
     .reduce((sum, i) => sum + (Number(i.pct) || 0), 0);
 }
 
+/** True for a sourdough starter / levain: itself a mix of flour + water. */
+export function isStarter(i) {
+  return i.isStarter ?? (!i.isFlour && /starter|levain/i.test(i.name || ""));
+}
+
 /**
- * Hydration % = water (and other liquids) as a percentage of flour weight.
- * Counts ingredients whose name looks like a liquid (water/milk) unless the
- * ingredient explicitly sets `isLiquid`.
+ * Split a starter weight into its flour and water at a given starter
+ * hydration (water per 100 g flour; 100 = fed 1:1).
  */
-export function hydration(ingredients) {
-  const flour = flourPct(ingredients);
-  if (!flour) return 0;
-  const liquid = ingredients
-    .filter((i) => i.isLiquid ?? /water|milk|juice/i.test(i.name))
+export function starterSplit(grams, starterHydration = 100) {
+  const h = Number.isFinite(Number(starterHydration)) && Number(starterHydration) >= 0 ? Number(starterHydration) : 100;
+  const flour = grams * (100 / (100 + h));
+  return { flour, water: grams - flour };
+}
+
+/**
+ * Hydration % of the whole dough = total water / total flour, where the
+ * flour and water inside the starter count too (at `starterHydration`,
+ * default 100). Liquids are ingredients whose name looks like water/milk/juice
+ * unless the ingredient sets `isLiquid`.
+ */
+export function hydration(ingredients, starterHydration = 100) {
+  let flour = flourPct(ingredients);
+  let liquid = ingredients
+    .filter((i) => !isStarter(i) && (i.isLiquid ?? /water|milk|juice/i.test(i.name)))
     .reduce((sum, i) => sum + (Number(i.pct) || 0), 0);
+  for (const i of ingredients.filter(isStarter)) {
+    const sp = starterSplit(Number(i.pct) || 0, starterHydration);
+    flour += sp.flour;
+    liquid += sp.water;
+  }
+  if (!flour) return 0;
   return Math.round((liquid / flour) * 100);
 }
 
@@ -39,19 +60,23 @@ export function hydration(ingredients) {
  *
  * @param {object} product  { name, unitWeightG, ingredients: [{name, pct, isFlour, allergen}] }
  * @param {number} units    how many loaves/units to make
- * @returns {Array<{name, pct, isFlour, allergen, grams}>}
+ * @returns {Array<{name, pct, isFlour, allergen, grams, starterFlour?, starterWater?}>}
+ *   Starter rows also carry the flour + water inside them (at `product.starterHydration`, default 100).
  */
 export function scaleProduct(product, units) {
   const tp = totalPct(product.ingredients);
   const doughTotal = (Number(product.unitWeightG) || 0) * (Number(units) || 0);
   const flourTotal = tp > 0 ? doughTotal * (100 / tp) : 0;
-  return product.ingredients.map((i) => ({
-    name: i.name,
-    isFlour: !!i.isFlour,
-    allergen: i.allergen || "",
-    pct: Number(i.pct) || 0,
-    grams: flourTotal * ((Number(i.pct) || 0) / 100),
-  }));
+  return product.ingredients.map((i) => {
+    const grams = flourTotal * ((Number(i.pct) || 0) / 100);
+    const out = { name: i.name, isFlour: !!i.isFlour, allergen: i.allergen || "", pct: Number(i.pct) || 0, grams };
+    if (isStarter(i)) {
+      const sp = starterSplit(grams, product.starterHydration);
+      out.starterFlour = sp.flour;
+      out.starterWater = sp.water;
+    }
+    return out;
+  });
 }
 
 /** Allergens declared across a product's ingredients, de-duplicated. */

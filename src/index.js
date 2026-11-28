@@ -5,10 +5,10 @@
 // for bake day: a time-reversed schedule, scaled per-product formulas, and one
 // aggregated shopping list. Zero dependencies; pure functions.
 
-import { scaleProduct, totalPct, flourPct, hydration, allergensOf } from "./bakers-percentage.js";
+import { scaleProduct, totalPct, flourPct, hydration, allergensOf, isStarter, starterSplit } from "./bakers-percentage.js";
 import { buildSchedule } from "./schedule.js";
 
-export { scaleProduct, totalPct, flourPct, hydration, allergensOf, buildSchedule };
+export { scaleProduct, totalPct, flourPct, hydration, allergensOf, isStarter, starterSplit, buildSchedule };
 
 /**
  * @typedef {Object} Ingredient
@@ -75,7 +75,8 @@ export function buildPlan({ products, orders, date, bakeTime = "07:00" }) {
         units,
         scaled,
         doughG: (Number(product.unitWeightG) || 0) * units,
-        flourG: scaled.filter((s) => s.isFlour).reduce((s, i) => s + i.grams, 0),
+        // total flour in the dough, including the flour inside the starter
+        flourG: scaled.reduce((s, i) => s + (i.isFlour ? i.grams : 0) + (i.starterFlour || 0), 0),
       };
     })
     .filter(Boolean);
@@ -84,7 +85,7 @@ export function buildPlan({ products, orders, date, bakeTime = "07:00" }) {
   const formulas = productLines.map((pl) => ({
     product: pl.product.name,
     units: pl.units,
-    hydration: hydration(pl.product.ingredients),
+    hydration: hydration(pl.product.ingredients, pl.product.starterHydration),
     allergens: allergensOf(pl.product),
     ingredients: pl.scaled,
   }));
@@ -95,6 +96,10 @@ export function buildPlan({ products, orders, date, bakeTime = "07:00" }) {
     for (const s of pl.scaled) {
       if (!shop[s.name]) shop[s.name] = { name: s.name, grams: 0, isFlour: s.isFlour };
       shop[s.name].grams += s.grams;
+      if (s.starterFlour) {
+        shop[s.name].starterFlour = (shop[s.name].starterFlour || 0) + s.starterFlour;
+        shop[s.name].starterWater = (shop[s.name].starterWater || 0) + s.starterWater;
+      }
     }
   }
   const shopping = Object.values(shop).sort(
@@ -122,4 +127,4 @@ export function buildPlan({ products, orders, date, bakeTime = "07:00" }) {
   };
 }
 
-export default { buildPlan, scaleProduct, totalPct, flourPct, hydration, allergensOf, buildSchedule };
+export default { buildPlan, scaleProduct, totalPct, flourPct, hydration, allergensOf, isStarter, starterSplit, buildSchedule };

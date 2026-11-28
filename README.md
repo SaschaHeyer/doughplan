@@ -52,7 +52,7 @@ doughplan plan examples/bakery.json --date 2026-06-20 --time 08:00
 
 ```
 🥖  DoughPlan — bake day 2026-06-20
-    32 units · 28.00 kg dough · 13.98 kg flour · out of oven 08:00
+    32 units · 28.00 kg dough · 15.38 kg flour · out of oven 08:00
 
 ⏱  SCHEDULE (planned backward from out-of-oven)
 ────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ doughplan plan examples/bakery.json --date 2026-06-20 --time 08:00
 🔥 Sat 08:00 AM     Out of the oven        Country Sourdough ×24, Seeded Spelt ×8
 
 ⚖️  FORMULAS
-Country Sourdough ×24  (75% hydration · Wheat)
+Country Sourdough ×24  (77% hydration · Wheat)
      Bread flour      90%   9.87 kg
      Water            75%   8.22 kg
      ...
@@ -72,7 +72,11 @@ Country Sourdough ×24  (75% hydration · Wheat)
 🛒  SHOPPING LIST (aggregated across all products)
      Bread flour      10.77 kg
      Water            10.58 kg
+     Sourdough starter 2.80 kg
+       ↳ build it from 1.40 kg flour + 1.40 kg water
      ...
+
+     Flour to buy: 15.38 kg (13.98 kg for the mix + 1.40 kg for the levain)
 ```
 
 Pipe it from anywhere:
@@ -123,7 +127,7 @@ plan.shopping;   // [{ name, grams, isFlour }, ...] aggregated across products
 | `buildPlan({ products, orders, date, bakeTime })` | full plan: `schedule`, `formulas`, `shopping`, `totals` |
 | `scaleProduct(product, units)` | ingredient grams for N units (mass-conserving) |
 | `buildSchedule(productLines, outOfOven)` | merged, time-ordered schedule |
-| `hydration(ingredients)` | water as a % of flour |
+| `hydration(ingredients, starterHydration = 100)` | water as a % of flour for the whole dough, counting the flour + water inside the starter |
 | `totalPct(ingredients)` / `flourPct(ingredients)` | percentage sums |
 | `allergensOf(product)` | de-duplicated allergen list |
 
